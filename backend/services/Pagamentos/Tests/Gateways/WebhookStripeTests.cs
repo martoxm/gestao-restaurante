@@ -54,7 +54,7 @@ public class WebhookStripeTests
         var resultado = WebhookStripe.Interpretar(corpo, Assinar(corpo), Segredo);
 
         Assert.False(resultado.Comando!.Aprovado);
-        Assert.Equal("Your card was declined.", resultado.Comando.Motivo);
+        Assert.Equal("Pagamento recusado pela operadora do cartão.", resultado.Comando.Motivo);
     }
 
     [Fact]
