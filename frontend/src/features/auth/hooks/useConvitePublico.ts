@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { salvarSessao } from "@/lib/sessao";
 import { aceitarConvite, obterConvite } from "@/features/auth/services/auth";
 
@@ -13,13 +12,12 @@ export function useConvitePublico(token: string | null) {
 }
 
 export function useAceitarConvite() {
-  const router = useRouter();
 
   return useMutation({
     mutationFn: aceitarConvite,
     onSuccess: (data) => {
       salvarSessao(data);
-      router.push("/");
+      window.location.assign("/");
     },
   });
 }

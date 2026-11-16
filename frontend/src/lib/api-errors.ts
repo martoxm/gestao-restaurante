@@ -23,6 +23,10 @@ export function obterMensagemErro(
     return "Você não tem permissão para fazer isso — essa ação é restrita a administradores.";
   }
 
+  if (error.response.status === 429) {
+    return "Muitas tentativas seguidas. Espere um minuto e tente de novo.";
+  }
+
   const { detail, errors } = error.response.data ?? {};
   if (detail) return detail;
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { limparSessao } from "@/lib/sessao";
 import { LogOut, Warehouse } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,12 +9,11 @@ import { useUsuarioAtual } from "@/features/auth/hooks/useUsuarioAtual";
 import { SinoNotificacoes } from "@/features/plataforma/components/sino-notificacoes";
 
 export function Header() {
-  const router = useRouter();
   const { isSuperAdmin } = useUsuarioAtual();
 
   function handleLogout() {
     limparSessao();
-    router.push("/login");
+    window.location.assign("/login");
   }
 
   return (

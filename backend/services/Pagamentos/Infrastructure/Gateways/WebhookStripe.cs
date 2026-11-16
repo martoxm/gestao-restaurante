@@ -55,7 +55,7 @@ public static class WebhookStripe
             idRestaurante,
             intent.Id,
             aprovado.Value,
-            aprovado.Value ? null : intent.LastPaymentError?.Message ?? "Pagamento recusado pelo Stripe."));
+            aprovado.Value ? null : MensagensStripe.Traduzir(intent.LastPaymentError)));
     }
 }
 

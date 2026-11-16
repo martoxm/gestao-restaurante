@@ -1,0 +1,78 @@
+# Pipeline do Azure DevOps: todo push na branch prod builda, testa e publica
+# as 6 APIs no App Service. O front continua na Vercel (ela lê o GitHub).
+# Segredo nenhum mora aqui: as chaves ficam nas App Settings de cada app, e o
+# acesso ao Azure vem da service connection "azure-gestao-restaurante".
+
+trigger:
+  branches:
+    include: [prod]
+
+pr: none
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  buildConfiguration: Release
+  azureSubscription: azure-gestao-restaurante
+  resourceGroup: rg-restaurante-estoque
+
+stages:
+  - stage: Build
+    jobs:
+      - job: Build
+        steps:
+          - task: UseDotNet@2
+            inputs:
+              packageType: sdk
+              version: 10.x
+
+          - script: dotnet build backend/GestaoRestaurante.slnx -c $(buildConfiguration)
+            displayName: Build
+
+          # Os testes de integração precisam de Docker; no agente da Microsoft
+          # ele existe, então rodam todos.
+          - script: dotnet test backend/GestaoRestaurante.slnx -c $(buildConfiguration) --no-build
+            displayName: Testes
+
+          - script: |
+              set -e
+              publicar() {
+                dotnet publish "$1" -c $(buildConfiguration) -o "out/$2" --no-build
+                (cd "out/$2" && zip -qr "$(Build.ArtifactStagingDirectory)/$2.zip" .)
+              }
+              publicar backend/services/Identidade/Api/GestaoRestaurante.Identidade.Api.csproj identidade
+              publicar backend/services/Estoque/Api/GestaoRestaurante.Api.csproj estoque
+              publicar backend/services/Vendas/Api/GestaoRestaurante.Vendas.Api.csproj vendas
+              publicar backend/services/Pagamentos/Api/GestaoRestaurante.Pagamentos.Api.csproj pagamentos
+              publicar backend/services/Email/Api/GestaoRestaurante.Email.Api.csproj email
+              publicar backend/services/Gateway/Api/GestaoRestaurante.Gateway.Api.csproj gateway
+            displayName: Publish (zip por API)
+
+          - publish: $(Build.ArtifactStagingDirectory)
+            artifact: apis
+
+  - stage: Deploy
+    dependsOn: Build
+    jobs:
+      - job: Deploy
+        strategy:
+          # Uma app por vez (maxParallel 1), pra não estourar CPU do plano.
+          maxParallel: 1
+          matrix:
+            identidade: { api: identidade }
+            estoque: { api: estoque }
+            vendas: { api: vendas }
+            pagamentos: { api: pagamentos }
+            email: { api: email }
+            gateway: { api: gateway }
+        steps:
+          - download: current
+            artifact: apis
+          - task: AzureWebApp@1
+            inputs:
+              azureSubscription: $(azureSubscription)
+              resourceGroupName: $(resourceGroup)
+              appType: webAppLinux
+              appName: gr-$(api)-marto
+              package: $(Pipeline.Workspace)/apis/$(api).zip

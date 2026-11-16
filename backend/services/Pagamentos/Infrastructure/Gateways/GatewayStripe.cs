@@ -53,7 +53,7 @@ public class GatewayStripe : IGatewayPagamento
         }
         catch (StripeException ex)
         {
-            throw new CobrancaRecusadaException(ex.StripeError?.Message ?? ex.Message);
+            throw new CobrancaRecusadaException(MensagensStripe.Traduzir(ex.StripeError));
         }
         catch (HttpRequestException ex)
         {
