@@ -3,10 +3,12 @@ var builder = DistributedApplication.CreateBuilder(args);
 var identidade = builder.AddProject<Projects.GestaoRestaurante_Identidade_Api>("identidade", launchProfileName: "https");
 var estoque = builder.AddProject<Projects.GestaoRestaurante_Api>("estoque", launchProfileName: "https");
 var vendas = builder.AddProject<Projects.GestaoRestaurante_Vendas_Api>("vendas", launchProfileName: "https");
+var assistente = builder.AddProject<Projects.GestaoRestaurante_Assistente_Api>("assistente", launchProfileName: "https");
 builder.AddProject<Projects.GestaoRestaurante_Gateway_Api>("gateway", launchProfileName: "https")
     .WaitFor(identidade)
     .WaitFor(estoque)
-    .WaitFor(vendas);
+    .WaitFor(vendas)
+    .WaitFor(assistente);
 var pagamentos = builder.AddProject<Projects.GestaoRestaurante_Pagamentos_Api>("pagamentos", launchProfileName: "https");
 builder.AddProject<Projects.GestaoRestaurante_Email_Api>("email", launchProfileName: "https");
 

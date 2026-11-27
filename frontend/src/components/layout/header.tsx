@@ -7,6 +7,7 @@ import { MobileNav } from "@/components/layout/mobile-nav";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { useUsuarioAtual } from "@/features/auth/hooks/useUsuarioAtual";
 import { SinoNotificacoes } from "@/features/plataforma/components/sino-notificacoes";
+import { AssistenteChat } from "@/features/assistente/components/assistente-chat";
 
 export function Header() {
   const { isSuperAdmin } = useUsuarioAtual();
@@ -28,6 +29,7 @@ export function Header() {
 
       <div className="flex items-center gap-2">
         {isSuperAdmin && <SinoNotificacoes />}
+        {!isSuperAdmin && <AssistenteChat />}
         <ThemeToggle />
         <Button variant="outline" size="sm" onClick={handleLogout}>
           <LogOut className="size-4" />

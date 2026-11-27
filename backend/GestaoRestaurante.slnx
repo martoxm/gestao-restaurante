@@ -3,6 +3,13 @@
     <Project Path="AppHost/GestaoRestaurante.AppHost.csproj" />
   </Folder>
   <Folder Name="/services/" />
+  <Folder Name="/services/Assistente/">
+    <Project Path="services/Assistente/Api/GestaoRestaurante.Assistente.Api.csproj" />
+    <Project Path="services/Assistente/Application/GestaoRestaurante.Assistente.Application.csproj" />
+    <Project Path="services/Assistente/Contracts/GestaoRestaurante.Assistente.Contracts.csproj" />
+    <Project Path="services/Assistente/Infrastructure/GestaoRestaurante.Assistente.Infrastructure.csproj" />
+    <Project Path="services/Assistente/Tests/GestaoRestaurante.Assistente.Tests.csproj" />
+  </Folder>
   <Folder Name="/services/Email/">
     <Project Path="services/Email/Api/GestaoRestaurante.Email.Api.csproj" />
     <Project Path="services/Email/Application/GestaoRestaurante.Email.Application.csproj" />

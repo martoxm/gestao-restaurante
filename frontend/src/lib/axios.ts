@@ -98,3 +98,5 @@ export const apiIdentidade = criarClienteApi("identidade");
 export const apiVendas = criarClienteApi("vendas");
 
 export const apiPagamentos = criarClienteApi("pagamentos");
+
+export const apiAssistente = criarClienteApi("assistente");

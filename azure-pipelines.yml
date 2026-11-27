@@ -1,5 +1,5 @@
 # Pipeline do Azure DevOps: todo push na branch prod builda, testa e publica
-# as 6 APIs no App Service. O front continua na Vercel (ela lê o GitHub).
+# as 7 APIs no App Service. O front continua na Vercel (ela lê o GitHub).
 # Segredo nenhum mora aqui: as chaves ficam nas App Settings de cada app, e o
 # acesso ao Azure vem da service connection "azure-gestao-restaurante".
 
@@ -47,6 +47,7 @@ stages:
               publicar backend/services/Pagamentos/Api/GestaoRestaurante.Pagamentos.Api.csproj pagamentos
               publicar backend/services/Email/Api/GestaoRestaurante.Email.Api.csproj email
               publicar backend/services/Gateway/Api/GestaoRestaurante.Gateway.Api.csproj gateway
+              publicar backend/services/Assistente/Api/GestaoRestaurante.Assistente.Api.csproj assistente
             displayName: Publish (zip por API)
 
           - publish: $(Build.ArtifactStagingDirectory)
@@ -66,6 +67,8 @@ stages:
             pagamentos: { api: pagamentos }
             email: { api: email }
             gateway: { api: gateway }
+            # Etapa M22e: o assistente com IA (Groq), a 7ª app.
+            assistente: { api: assistente }
         steps:
           - download: current
             artifact: apis

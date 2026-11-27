@@ -22,11 +22,13 @@ builder.Services.AddCors(options =>
 
 var geralPorMinuto = builder.Configuration.GetValue("LimiteRequisicoes:GeralPorMinuto", 300);
 var autenticacaoPorMinuto = builder.Configuration.GetValue("LimiteRequisicoes:AutenticacaoPorMinuto", 20);
+var assistentePorMinuto = builder.Configuration.GetValue("LimiteRequisicoes:AssistentePorMinuto", 10);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("geral", context => LimitePorIp(context, geralPorMinuto));
     options.AddPolicy("autenticacao", context => LimitePorIp(context, autenticacaoPorMinuto));
+    options.AddPolicy("assistente", context => LimitePorUsuario(context, assistentePorMinuto));
 });
 
 builder.Services.AddAutenticacaoJwt(builder.Configuration);
@@ -56,8 +58,8 @@ app.Use(async (context, next) =>
 app.UseCorrelationId();
 
 app.UseCors(FrontendCorsPolicy);
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapGet("/", () => "API Gateway no ar!");
@@ -69,6 +71,19 @@ app.Run();
 static RateLimitPartition<string> LimitePorIp(HttpContext context, int permitidasPorMinuto) =>
     RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "desconhecido",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = permitidasPorMinuto,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        });
+
+static RateLimitPartition<string> LimitePorUsuario(HttpContext context, int permitidasPorMinuto) =>
+    RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirst("sub")?.Value
+            ?? context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            ?? context.Connection.RemoteIpAddress?.ToString()
+            ?? "desconhecido",
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = permitidasPorMinuto,

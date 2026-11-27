@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/Api/">
+    <Project Path="Api/GestaoRestaurante.Assistente.Api.csproj" />
+  </Folder>
+  <Folder Name="/Application/">
+    <Project Path="Application/GestaoRestaurante.Assistente.Application.csproj" />
+  </Folder>
+  <Folder Name="/Contracts/">
+    <Project Path="Contracts/GestaoRestaurante.Assistente.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/Core/">
+    <Project Path="../../shared/Core/GestaoRestaurante.Core.csproj" />
+  </Folder>
+  <Folder Name="/Infrastructure/">
+    <Project Path="Infrastructure/GestaoRestaurante.Assistente.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/ServiceDefaults/">
+    <Project Path="../../shared/ServiceDefaults/GestaoRestaurante.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/GestaoRestaurante.Assistente.Tests.csproj" />
+  </Folder>
+</Solution>
