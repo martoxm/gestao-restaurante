@@ -33,26 +33,6 @@ public abstract class ClienteComTokenDoUsuario
     }
 }
 
-public class EstoqueClient(HttpClient httpClient, IHttpContextAccessor httpContextAccessor)
-    : ClienteComTokenDoUsuario(httpClient, httpContextAccessor), IEstoqueClient
-{
-    public async Task<IReadOnlyList<ProdutoResumo>> ListarProdutosAsync(string? nome, CancellationToken cancellationToken)
-    {
-        var caminho = "api/v1/produtos?pagina=1&tamanhoPagina=100&ordenarPor=Nome";
-        if (!string.IsNullOrWhiteSpace(nome))
-            caminho += "&nome=" + Uri.EscapeDataString(nome.Trim());
-
-        using var requisicao = CriarGet(caminho);
-        using var resposta = await HttpClient.SendAsync(requisicao, cancellationToken);
-        resposta.EnsureSuccessStatusCode();
-
-        var pagina = await resposta.Content.ReadFromJsonAsync<Pagina<ProdutoJson>>(cancellationToken);
-        return pagina?.Itens.Select(p => new ProdutoResumo(p.Nome, p.NomeCategoria, p.Preco, p.QuantidadeEmEstoque)).ToList() ?? [];
-    }
-
-    private record ProdutoJson(string Nome, string NomeCategoria, decimal Preco, int QuantidadeEmEstoque);
-}
-
 public class VendasClient(HttpClient httpClient, IHttpContextAccessor httpContextAccessor)
     : ClienteComTokenDoUsuario(httpClient, httpContextAccessor), IVendasClient
 {

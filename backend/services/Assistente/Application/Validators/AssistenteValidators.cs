@@ -14,3 +14,17 @@ public class PerguntarAssistenteCommandValidator : AbstractValidator<PerguntarAs
             .MaximumLength(TamanhoMaximoPergunta).WithMessage($"A pergunta pode ter no máximo {TamanhoMaximoPergunta} caracteres.");
     }
 }
+
+public class ConfirmarAcaoAssistenteCommandValidator : AbstractValidator<ConfirmarAcaoAssistenteCommand>
+{
+    public ConfirmarAcaoAssistenteCommandValidator()
+    {
+        RuleFor(command => command.Ferramenta)
+            .NotEmpty().WithMessage("Informe a ação.")
+            .MaximumLength(100).WithMessage("Ação inválida.");
+
+        RuleFor(command => command.Argumentos)
+            .Must(argumentos => argumentos.ValueKind == System.Text.Json.JsonValueKind.Object)
+            .WithMessage("Os dados da ação são inválidos.");
+    }
+}

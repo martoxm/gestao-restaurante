@@ -22,6 +22,7 @@
     <Project Path="services/Estoque/Contracts/GestaoRestaurante.Contracts.csproj" />
     <Project Path="services/Estoque/Domain/GestaoRestaurante.Domain.csproj" />
     <Project Path="services/Estoque/Infrastructure/GestaoRestaurante.Infrastructure.csproj" />
+    <Project Path="services/Estoque/Api.Mcp/GestaoRestaurante.Api.Mcp.csproj" />
     <Project Path="services/Estoque/Tests/GestaoRestaurante.Tests.csproj" />
   </Folder>
   <Folder Name="/services/Gateway/">

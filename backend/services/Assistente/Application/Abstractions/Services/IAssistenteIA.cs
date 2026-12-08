@@ -15,4 +15,5 @@ public record FerramentaAssistente(
     string Nome,
     string Descricao,
     string ParametrosJsonSchema,
-    Func<JsonElement, CancellationToken, Task<string>> Executar);
+    Func<JsonElement, CancellationToken, Task<string>> Executar,
+    bool RequerConfirmacao = false);

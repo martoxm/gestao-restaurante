@@ -31,17 +31,37 @@ public class PerguntarAssistenteHandlerTests
         }
     }
 
-    private sealed class EstoqueFalso : IEstoqueClient
+    private sealed class EstoqueMcpFalso : IFerramentasExternas
     {
-        public List<ProdutoResumo> Produtos { get; } = [];
-        public string? NomeRecebido { get; private set; }
+        public List<FerramentaAssistente> Ferramentas { get; } = [];
 
-        public Task<IReadOnlyList<ProdutoResumo>> ListarProdutosAsync(string? nome, CancellationToken cancellationToken)
+        public Task<IReadOnlyList<FerramentaAssistente>> ListarAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FerramentaAssistente>>(Ferramentas);
+
+        public string? AcaoExecutada { get; private set; }
+
+        public Task<ResultadoAcaoExterna> ExecutarAcaoAsync(string ferramenta, JsonElement argumentos, CancellationToken cancellationToken)
         {
-            NomeRecebido = nome;
-            return Task.FromResult<IReadOnlyList<ProdutoResumo>>(Produtos);
+            AcaoExecutada = ferramenta;
+            return Task.FromResult(new ResultadoAcaoExterna(true, "Movimentação registrada."));
         }
     }
+
+    private sealed class IAQuePedeFerramenta(string ferramenta, string argumentos) : IAssistenteIA
+    {
+        public List<string> Retornos { get; } = [];
+
+        public async Task<string> ResponderAsync(string instrucoes, string pergunta, IReadOnlyList<FerramentaAssistente> ferramentas, CancellationToken cancellationToken)
+        {
+            var f = ferramentas.Single(x => x.Nome == ferramenta);
+            Retornos.Add(await f.Executar(JsonDocument.Parse(argumentos).RootElement, cancellationToken));
+            Retornos.Add(await f.Executar(JsonDocument.Parse(argumentos).RootElement, cancellationToken));
+            return "Confira o cartão e clique em Confirmar.";
+        }
+    }
+
+    private static FerramentaAssistente FerramentaMcp(string nome) =>
+        new(nome, "vinda do MCP", """{"type":"object"}""", (_, _) => Task.FromResult("ok"));
 
     private sealed class VendasFalso : IVendasClient
     {
@@ -54,11 +74,11 @@ public class PerguntarAssistenteHandlerTests
         public Task<VendaDetalhada?> ObterVendaAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Detalhe);
     }
 
-    private static async Task<(IAQueGuarda Ia, EstoqueFalso Estoque, VendasFalso Vendas)> PerguntarAsync(
-        string pergunta, Action<EstoqueFalso, VendasFalso>? preparar = null)
+    private static async Task<(IAQueGuarda Ia, EstoqueMcpFalso Estoque, VendasFalso Vendas)> PerguntarAsync(
+        string pergunta, Action<EstoqueMcpFalso, VendasFalso>? preparar = null)
     {
         var ia = new IAQueGuarda();
-        var estoque = new EstoqueFalso();
+        var estoque = new EstoqueMcpFalso();
         var vendas = new VendasFalso();
         preparar?.Invoke(estoque, vendas);
 
@@ -74,38 +94,82 @@ public class PerguntarAssistenteHandlerTests
     [Fact]
     public async Task Handle_DeveMandarPerguntaSemEspacosInstrucoesComADataEAsFerramentas()
     {
-        var (ia, _, _) = await PerguntarAsync("  quanto vendi hoje?  ");
+        var (ia, _, _) = await PerguntarAsync("  quanto vendi hoje?  ",
+            (estoque, _) => estoque.Ferramentas.Add(FerramentaMcp("listar_produtos")));
 
         Assert.Equal("quanto vendi hoje?", ia.PerguntaRecebida);
         Assert.Contains("27/11/2026", ia.Instrucoes);
-        Assert.Equal(["listar_produtos", "produtos_estoque_baixo", "resumo_vendas", "obter_venda"], ia.Ferramentas.Select(f => f.Nome));
+        Assert.Equal(["listar_produtos", "resumo_vendas", "obter_venda"], ia.Ferramentas.Select(f => f.Nome));
+        Assert.DoesNotContain("indisponíveis", ia.Instrucoes);
     }
 
     [Fact]
-    public async Task Ferramenta_EstoqueBaixo_DeveTrazerSoOsMenoresQue10DoMenorProMaior()
+    public async Task Handle_ComServidorMcpFora_DeveSeguirComAVendaEAvisarAIA()
     {
-        var (ia, _, _) = await PerguntarAsync("x", (estoque, _) => estoque.Produtos.AddRange(
-        [
-            new("Arroz", "Grãos", 10m, 9),
-            new("Feijão", "Grãos", 8m, 10),
-            new("Sal", "Temperos", 3m, 2)
-        ]));
+        var (ia, _, _) = await PerguntarAsync("tem arroz?");
 
-        var resultado = await Executar(ia, "produtos_estoque_baixo");
-
-        Assert.Contains("\"total\":2", resultado);
-        Assert.True(resultado.IndexOf("Sal") < resultado.IndexOf("Arroz"));
-        Assert.DoesNotContain("Feijão", resultado);
+        Assert.Equal(["resumo_vendas", "obter_venda"], ia.Ferramentas.Select(f => f.Nome));
+        Assert.Contains("estoque e produtos estão indisponíveis", ia.Instrucoes);
     }
 
     [Fact]
-    public async Task Ferramenta_ListarProdutos_DeveRepassarONome()
+    public async Task Handle_FerramentaDeEscrita_NaoDeveExecutarEDeveDevolverAcaoPendente()
     {
-        var (ia, estoque, _) = await PerguntarAsync("x");
+        var gravou = false;
+        var estoque = new EstoqueMcpFalso();
+        estoque.Ferramentas.Add(new("registrar_movimentacao_estoque", "escrita", """{"type":"object"}""",
+            (_, _) => { gravou = true; return Task.FromResult("gravado"); }, RequerConfirmacao: true));
+        estoque.Ferramentas.Add(new("obter_produto", "leitura", """{"type":"object"}""",
+            (_, _) => Task.FromResult("""{"nome":"Coca","quantidadeEmEstoque":10}""")));
+        var ia = new IAQuePedeFerramenta("registrar_movimentacao_estoque",
+            """{"produtoId":"c0a1b7e7-3034-4430-ba98-25585d350847","tipo":"Entrada","quantidade":20,"observacoes":"chegou o fornecedor"}""");
 
-        await Executar(ia, "listar_produtos", """{"nome":"arroz"}""");
+        var resposta = await new PerguntarAssistenteHandler(ia, estoque, new VendasFalso(), new RelogioFixo())
+            .Handle(new PerguntarAssistenteCommand("dá entrada de 20 cocas"), CancellationToken.None);
 
-        Assert.Equal("arroz", estoque.NomeRecebido);
+        Assert.False(gravou);
+        Assert.NotNull(resposta.AcaoPendente);
+        Assert.Equal("registrar_movimentacao_estoque", resposta.AcaoPendente!.Ferramenta);
+        Assert.Equal(20, resposta.AcaoPendente.Argumentos.GetProperty("quantidade").GetInt32());
+        Assert.Equal("Entrada de 20 unidade(s) — Coca (estoque: 10 → 30). Observação: chegou o fornecedor", resposta.AcaoPendente.Descricao);
+        Assert.Contains("aguardando_confirmacao", ia.Retornos[0]);
+        Assert.Contains("uma ação por vez", ia.Retornos[1]);
+    }
+
+    [Fact]
+    public async Task Handle_SemFerramentaDeEscrita_NaoDeveTerAcaoPendente()
+    {
+        var (ia, _, _) = await PerguntarAsync("x");
+
+        var resposta = await new PerguntarAssistenteHandler(ia, new EstoqueMcpFalso(), new VendasFalso(), new RelogioFixo())
+            .Handle(new PerguntarAssistenteCommand("oi"), CancellationToken.None);
+
+        Assert.Null(resposta.AcaoPendente);
+    }
+
+    [Fact]
+    public async Task ConfirmarAcao_DeveExecutarPeloServidorEDevolverAMensagem()
+    {
+        var estoque = new EstoqueMcpFalso();
+
+        var resultado = await new ConfirmarAcaoAssistenteHandler(estoque).Handle(
+            new ConfirmarAcaoAssistenteCommand("registrar_movimentacao_estoque", JsonDocument.Parse("{}").RootElement),
+            CancellationToken.None);
+
+        Assert.True(resultado.Sucesso);
+        Assert.Equal("Movimentação registrada.", resultado.Mensagem);
+        Assert.Equal("registrar_movimentacao_estoque", estoque.AcaoExecutada);
+    }
+
+    [Theory]
+    [InlineData("", "{}")]
+    [InlineData("registrar_movimentacao_estoque", "[]")]
+    public void ValidatorConfirmar_DeveRecusarAcaoSemNomeOuArgumentosQueNaoSaoObjeto(string ferramenta, string argumentos)
+    {
+        var resultado = new ConfirmarAcaoAssistenteCommandValidator()
+            .Validate(new ConfirmarAcaoAssistenteCommand(ferramenta, JsonDocument.Parse(argumentos).RootElement));
+
+        Assert.False(resultado.IsValid);
     }
 
     [Fact]

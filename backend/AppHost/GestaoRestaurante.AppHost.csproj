@@ -19,6 +19,7 @@
     <ProjectReference Include="..\services\Email\Api\GestaoRestaurante.Email.Api.csproj" />
     <ProjectReference Include="..\services\Gateway\Api\GestaoRestaurante.Gateway.Api.csproj" />
     <ProjectReference Include="..\services\Assistente\Api\GestaoRestaurante.Assistente.Api.csproj" />
+    <ProjectReference Include="..\services\Estoque\Api.Mcp\GestaoRestaurante.Api.Mcp.csproj" />
   </ItemGroup>
 
 </Project>

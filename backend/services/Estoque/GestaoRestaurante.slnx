@@ -4,6 +4,11 @@
     <BuildType Name="Default" />
     <BuildType Name="Release" />
   </Configurations>
+  <Folder Name="/Api.Mcp/">
+    <Project Path="Api.Mcp/GestaoRestaurante.Api.Mcp.csproj">
+      <BuildType Solution="Default|*" Project="Debug" />
+    </Project>
+  </Folder>
   <Folder Name="/Api/">
     <Project Path="Api/GestaoRestaurante.Api.csproj">
       <BuildType Solution="Default|*" Project="Release" />

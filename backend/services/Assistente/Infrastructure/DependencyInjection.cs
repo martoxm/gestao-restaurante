@@ -15,8 +15,11 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
         services.AddRelogio();
 
-        services.AddHttpClient<IEstoqueClient, EstoqueClient>(client =>
-            client.BaseAddress = UrlObrigatoria(configuration, "ApiEstoque:Url"));
+        services.AddHttpClient<IFerramentasExternas, FerramentasEstoqueMcp>(client =>
+        {
+            client.BaseAddress = UrlObrigatoria(configuration, "ApiEstoqueMcp:Url");
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
         services.AddHttpClient<IVendasClient, VendasClient>(client =>
             client.BaseAddress = UrlObrigatoria(configuration, "ApiVendas:Url"));
 
