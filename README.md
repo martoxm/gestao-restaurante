@@ -12,13 +12,13 @@ Crie a conta da sua empresa em **Criar conta**, cadastre uma categoria e um prod
 <!-- GIF do sistema: grave a tela (ScreenToGif/ShareX), salve em docs/demo.gif e descomente a linha abaixo -->
 <!-- ![Demonstração](docs/demo.gif) -->
 
-Sistema de gestão para restaurantes — estoque, vendas, pagamentos e assinatura da plataforma — feito em **microserviços .NET** (CQRS + DDD) com front-end em **Next.js**. Vários restaurantes usam as mesmas APIs e o mesmo banco, e cada um só enxerga os próprios dados (multi-tenant). Projeto de estudo full stack, construído do zero em etapas.
+Sistema de gestão para restaurantes — estoque, vendas, pagamentos, assinatura da plataforma e um assistente com IA — feito em **microserviços .NET** (CQRS + DDD) com front-end em **Next.js**. Vários restaurantes usam as mesmas APIs e o mesmo banco, e cada um só enxerga os próprios dados (multi-tenant). Projeto de estudo full stack, construído do zero em etapas.
 
 **Hospedagem:** front na Vercel; APIs no Azure App Service, banco no Azure SQL e RabbitMQ no CloudAMQP.
 
 ## Stack
 
-**Backend** — C# / .NET 10, Minimal API, CQRS com MediatR, DDD (entidades ricas, Value Objects, Domain Services, Domain Events), Entity Framework Core sobre SQL Server (Azure SQL), FluentValidation, ASP.NET Core Identity + JWT com refresh token, RabbitMQ (Outbox, idempotência e dead-letter), API Gateway com YARP, Stripe em modo teste, OpenTelemetry + .NET Aspire, testes com xUnit e Testcontainers.
+**Backend** — C# / .NET 10, Minimal API, CQRS com MediatR, DDD (entidades ricas, Value Objects, Domain Services, Domain Events), Entity Framework Core sobre SQL Server (Azure SQL), FluentValidation, ASP.NET Core Identity + JWT com refresh token, RabbitMQ (Outbox, idempotência e dead-letter), API Gateway com YARP, Stripe em modo teste, assistente com IA (Groq, tool calling) e servidor MCP (Model Context Protocol), OpenTelemetry + .NET Aspire, testes com xUnit e Testcontainers.
 
 **Frontend** — Next.js (App Router) + TypeScript, Tailwind CSS, shadcn/ui, Axios, TanStack Query, Recharts, tema claro/escuro.
 
@@ -36,6 +36,7 @@ Sistema de gestão para restaurantes — estoque, vendas, pagamentos e assinatur
 - Vendas numeradas por restaurante (#1, #2...), com baixa de estoque e cobrança automáticas; se faltar estoque ou o pagamento for recusado, a venda é cancelada e o estoque volta
 - Dashboard com totais, gráficos, faturamento, ticket médio e produtos para repor
 - Assinatura do plano Básico/Pro pelo Stripe Checkout (modo teste); com o teste ou o plano vencido, o login continua, mas a escrita fica bloqueada até pagar
+- **Assistente com IA**: chat que responde perguntas sobre estoque e vendas consultando os dados reais do restaurante; também registra movimentação de estoque, sempre pedindo confirmação antes (card Confirmar/Cancelar)
 - Layout responsivo (tabelas viram cartões no celular) e modo escuro
 
 **Plataforma (SuperAdmin)**
@@ -53,7 +54,11 @@ flowchart LR
     G --> E[Estoque]
     G --> V[Vendas]
     G --> P[Pagamentos<br/>/assinaturas]
-    I & E & V & P --> DB[(Azure SQL<br/>1 schema por API)]
+    G --> A[Assistente IA]
+    A -->|MCP| MC[Api.Mcp<br/>Estoque]
+    A -->|HTTP| V
+    A <--> GQ[Groq]
+    I & E & V & P & MC --> DB[(Azure SQL<br/>1 schema por API)]
     I & E & V & P <-->|Outbox| MQ{{RabbitMQ}}
     MQ --> M[Email] --> SMTP[Gmail]
     P <-->|webhook HMAC| S[Stripe teste]
@@ -75,11 +80,13 @@ sequenceDiagram
     end
 ```
 
-- `backend/services/Gateway` — porta única do front: repassa `/identidade`, `/estoque`, `/vendas` e `/pagamentos/api/v1/assinaturas`, confere o JWT na entrada, concentra o CORS, limita requisições por IP e esconde os endpoints internos
+- `backend/services/Gateway` — porta única do front: repassa `/identidade`, `/estoque`, `/vendas`, `/assistente` e `/pagamentos/api/v1/assinaturas`, confere o JWT na entrada, concentra o CORS, limita requisições por IP e esconde os endpoints internos
 - `backend/services/Identidade` — usuários, roles, restaurantes, planos, convites e painel da plataforma; é a única API que gera o token
 - `backend/services/Estoque` — produtos, categorias, fornecedores e movimentações
 - `backend/services/Vendas` — vendas e itens; lê nome e preço de uma cópia local dos produtos, mantida pelo Estoque via fila
 - `backend/services/Pagamentos` — cobrança das vendas (gateway falso ou Stripe em modo teste, com webhook assinado por HMAC) e do plano da assinatura
+- `backend/services/Estoque/Api.Mcp` — servidor MCP do Estoque (stdio para clientes como o Claude Code, HTTP para o Assistente): expõe `listar_produtos`, `obter_produto`, `listar_movimentacoes_estoque` e `registrar_movimentacao_estoque`, com o mesmo JWT e o mesmo isolamento por restaurante
+- `backend/services/Assistente` — chat com IA (Groq): é cliente MCP do Api.Mcp (as tools do estoque vêm do `tools/list`, sem código à mão) e consulta Vendas por HTTP repassando o token; ação de escrita nunca roda direto, volta como `acaoPendente` e só executa em `POST /api/v1/assistente/confirmar-acao`. Se o MCP estiver fora, responde só com as tools de Vendas
 - `backend/services/Email` — só envia e-mails: escuta a `email-queue` e manda pelo SMTP
 - `backend/shared/Core` e `Core.Persistencia` — código comum: `Entity`, Value Objects, validação, erros, JWT, CorrelationId, mensageria, Outbox e idempotência
 - `backend/AppHost` e `backend/shared/ServiceDefaults` — .NET Aspire: sobe tudo junto, com OpenTelemetry e `/health`
@@ -119,6 +126,7 @@ Todas as APIs compartilham o mesmo *user-secrets*. Fora da sua máquina, nunca u
 Opcionais, sempre no user-secrets:
 
 - **E-mail (Gmail)**: `Email:Usuario` e `Email:Senha` (uma [senha de app](https://myaccount.google.com/apppasswords)). Sem isso, as mensagens vão para a `email-queue.dlq`.
+- **Assistente (Groq)**: `Assistente:Provedor` = `Groq` e `Groq:ChaveApi` (chave gratuita em [console.groq.com](https://console.groq.com)). Sem isso, usa um provedor falso. `ApiEstoqueMcp:Url` e `ApiVendas:Url` já apontam para as portas locais.
 - **Stripe (modo teste)**: `Gateway:Provedor` = `Stripe`, `Stripe:ChaveSecreta` e `Stripe:SegredoWebhook`. Sem isso, usa o gateway falso.
 - **SuperAdmin**: `SuperAdmin:Email` e `SuperAdmin:Senha` — a Identidade cria a conta ao subir.
 
@@ -158,6 +166,8 @@ Ou cada API no seu terminal, com `--launch-profile https`:
 | Pagamentos | `backend/services/Pagamentos/Api` | `https://localhost:7014` |
 | Email | `backend/services/Email/Api` | `https://localhost:7016` |
 | Gateway | `backend/services/Gateway/Api` | `https://localhost:7018` |
+| Assistente | `backend/services/Assistente/Api` | `https://localhost:7020` |
+| Servidor MCP | `backend/services/Estoque/Api.Mcp` (com `--http`) | `https://localhost:7022` |
 
 Cada API tem Swagger em `/swagger` (na própria porta, não pelo gateway) e `/health`. Cartões de teste do gateway falso: `tok_aprovado`, `tok_saldo_insuficiente`, `tok_fraude`, `tok_gateway_fora`.
 
@@ -190,7 +200,7 @@ Cobrem regras de domínio, Handlers, isolamento entre restaurantes, **regras de 
 ## Deploy
 
 - **Front**: Vercel (plano Hobby), lendo a pasta `frontend` da branch `prod`, com `NEXT_PUBLIC_API_URL` apontando para o gateway.
-- **APIs**: 6 Web Apps Linux no Azure App Service (Identidade, Estoque, Vendas, Pagamentos, Email e Gateway), publicadas pelo Visual Studio. Segredos e URLs vêm das App Settings (`Jwt__Secret`, `ConnectionStrings__DefaultConnection`, `RabbitMq__Url`, `ApiInterna__Chave`, clusters do YARP...), nunca do repositório.
+- **APIs**: 8 Web Apps Linux no Azure App Service, no mesmo plano (Identidade, Estoque, Vendas, Pagamentos, Email, Gateway, Assistente e Api.Mcp), publicadas pelo `azure-pipelines.yml` (Azure DevOps) a cada push na `prod`. Segredos e URLs vêm das App Settings (`Jwt__Secret`, `ConnectionStrings__DefaultConnection`, `RabbitMq__Url`, `ApiInterna__Chave`, `Groq__ChaveApi`, `ApiEstoqueMcp__Url`, clusters do YARP...), nunca do repositório.
 - **Banco**: Azure SQL com a oferta gratuita (pausa sozinho quando fica parado).
 - **Mensageria**: RabbitMQ gerenciado no CloudAMQP (`RabbitMq__Url` com `amqps://`).
 - **Saúde**: `/alive` (não toca no banco, usado pelo health check do App Service) e `/health` (banco e RabbitMQ).
