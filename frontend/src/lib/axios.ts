@@ -1,8 +1,8 @@
 import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from "axios";
 import type { LoginResponse } from "@/features/auth/types/auth";
-import { limparSessao, obterRefreshToken, obterToken, salvarSessao } from "@/lib/sessao";
+import { limparSessao, obterToken, salvarSessao, temSessao } from "@/lib/sessao";
 
-const AUTH_PUBLIC_PATHS = ["/auth/login", "/auth/registrar", "/auth/renovar", "/auth/convite", "/auth/aceitar-convite", "/auth/esqueci-senha", "/auth/redefinir-senha", "/auth/confirmar-email"];
+const AUTH_PUBLIC_PATHS = ["/auth/login", "/auth/registrar", "/auth/renovar", "/auth/convite", "/auth/aceitar-convite", "/auth/esqueci-senha", "/auth/redefinir-senha", "/auth/confirmar-email", "/auth/logout"];
 
 const URL_GATEWAY = process.env.NEXT_PUBLIC_API_URL;
 
@@ -12,13 +12,18 @@ interface ConfigComRetentativa extends InternalAxiosRequestConfig {
 
 let renovacaoEmAndamento: Promise<string> | null = null;
 
+export async function obterTokenOuRenovar(): Promise<string | undefined> {
+  const token = obterToken();
+  if (token || !temSessao()) return token;
+  return renovarSessao().catch(() => undefined);
+}
+
 export function renovarSessao(): Promise<string> {
   if (!renovacaoEmAndamento) {
     renovacaoEmAndamento = (async () => {
-      const refreshToken = obterRefreshToken();
-      if (!refreshToken) throw new Error("Sem refresh token.");
+      if (!temSessao()) throw new Error("Sem sessão.");
 
-      const { data } = await axios.post<LoginResponse>(`${URL_GATEWAY}/identidade/api/v1/auth/renovar`, { refreshToken });
+      const { data } = await axios.post<LoginResponse>(`${URL_GATEWAY}/identidade/api/v1/auth/renovar`, null, { withCredentials: true });
       salvarSessao(data);
       return data.token;
     })().finally(() => {
@@ -27,6 +32,15 @@ export function renovarSessao(): Promise<string> {
   }
 
   return renovacaoEmAndamento;
+}
+
+export async function encerrarSessao() {
+  try {
+    await axios.post(`${URL_GATEWAY}/identidade/api/v1/auth/logout`, null, { withCredentials: true });
+  } catch {
+  } finally {
+    limparSessao();
+  }
 }
 
 function irParaLogin() {
@@ -40,10 +54,12 @@ function criarClienteApi(prefixoNoGateway: string): AxiosInstance {
     headers: {
       "Content-Type": "application/json",
     },
+    withCredentials: true,
   });
 
-  cliente.interceptors.request.use((config) => {
-    const token = obterToken();
+  cliente.interceptors.request.use(async (config) => {
+    const ehAuthPublica = AUTH_PUBLIC_PATHS.some((path) => (config.url ?? "").includes(path));
+    const token = ehAuthPublica ? obterToken() : await obterTokenOuRenovar();
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;

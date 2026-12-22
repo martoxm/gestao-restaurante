@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { decodeToken } from "@/lib/jwt";
-import { ROLE_CLAIM, type DecodedToken } from "@/features/auth/types/auth";
 
 const PUBLIC_PATHS = ["/login", "/registrar", "/esqueci-senha"];
 
@@ -14,15 +12,14 @@ const ROTAS_SO_ADMIN: { padrao: RegExp; voltarPara: string }[] = [
   { padrao: /^\/assinatura(\/|$)/, voltarPara: "/" },
 ];
 
-function temRole(token: string, role: string): boolean {
-  const roles = decodeToken<DecodedToken>(token)?.[ROLE_CLAIM];
-  return Array.isArray(roles) ? roles.includes(role) : roles === role;
+function temRole(sessao: string, role: string): boolean {
+  return sessao.split(",").includes(role);
 }
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublicPath = PUBLIC_PATHS.includes(pathname);
-  const token = request.cookies.get("token")?.value;
+  const token = request.cookies.get("sessao")?.value;
 
   if (SEMPRE_LIBERADAS.includes(pathname)) {
     return NextResponse.next();

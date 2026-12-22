@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { confirmarEmail } from "@/features/auth/services/auth";
 import { renovarSessao } from "@/lib/axios";
 import { obterMensagemErro } from "@/lib/api-errors";
-import { obterRefreshToken } from "@/lib/sessao";
+import { temSessao } from "@/lib/sessao";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function ConfirmarEmailPage() {
@@ -36,7 +36,7 @@ function Conteudo() {
 
     confirmarEmail(usuarioId, token)
       .then(async () => {
-        if (obterRefreshToken()) await renovarSessao().catch(() => undefined);
+        if (temSessao()) await renovarSessao().catch(() => undefined);
         setEstado({ tipo: "ok" });
       })
       .catch((error) => setEstado({ tipo: "erro", mensagem: obterMensagemErro(error) }));

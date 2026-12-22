@@ -1,6 +1,6 @@
 "use client";
 
-import { limparSessao } from "@/lib/sessao";
+import { encerrarSessao } from "@/lib/axios";
 import { LogOut, Warehouse } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MobileNav } from "@/components/layout/mobile-nav";
@@ -12,8 +12,8 @@ import { AssistenteChat } from "@/features/assistente/components/assistente-chat
 export function Header() {
   const { isSuperAdmin } = useUsuarioAtual();
 
-  function handleLogout() {
-    limparSessao();
+  async function handleLogout() {
+    await encerrarSessao();
     window.location.assign("/login");
   }
 

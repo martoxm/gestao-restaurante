@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatarData } from "@/lib/datas";
 import { renovarSessao } from "@/lib/axios";
-import { obterRefreshToken } from "@/lib/sessao";
+import { temSessao } from "@/lib/sessao";
 import { useUsuarioAtual } from "@/features/auth/hooks/useUsuarioAtual";
 import { useRestaurante } from "@/features/restaurantes/hooks/useRestaurante";
 import { useIniciarAssinatura, usePlanos } from "@/features/assinatura/hooks/useAssinatura";
@@ -58,7 +58,7 @@ function Assinatura() {
   useEffect(() => {
     if (status !== "sucesso" || !pagamentoConfirmado) return;
     (async () => {
-      if (obterRefreshToken()) await renovarSessao().catch(() => undefined);
+      if (temSessao()) await renovarSessao().catch(() => undefined);
       window.location.replace("/assinatura?status=liberado");
     })();
   }, [status, pagamentoConfirmado]);

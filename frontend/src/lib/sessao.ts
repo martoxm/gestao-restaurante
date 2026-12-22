@@ -1,36 +1,42 @@
 import Cookies from "js-cookie";
+import { decodeToken } from "@/lib/jwt";
+import { ROLE_CLAIM, type DecodedToken } from "@/features/auth/types/auth";
 
+let tokenEmMemoria: string | null = null;
 
-export const COOKIE_TOKEN = "token";
-export const COOKIE_REFRESH_TOKEN = "refreshToken";
+export const COOKIE_SESSAO = "sessao";
 
 const DURACAO_SESSAO_MS = 14 * 24 * 60 * 60 * 1000;
 
 export interface TokensSessao {
   token: string;
-  refreshToken: string;
 }
 
-export function salvarSessao({ token, refreshToken }: TokensSessao) {
-  const opcoes = {
+function rolesDoToken(token: string): string[] {
+  const roles = decodeToken<DecodedToken>(token)?.[ROLE_CLAIM] as string | string[] | undefined;
+  return !roles ? [] : Array.isArray(roles) ? roles : [roles];
+}
+
+export function salvarSessao({ token }: TokensSessao) {
+  tokenEmMemoria = token;
+
+  Cookies.set(COOKIE_SESSAO, rolesDoToken(token).join(",") || "nenhuma", {
     expires: new Date(Date.now() + DURACAO_SESSAO_MS),
     path: "/",
-    sameSite: "lax" as const,
-  };
-
-  Cookies.set(COOKIE_TOKEN, token, opcoes);
-  Cookies.set(COOKIE_REFRESH_TOKEN, refreshToken, opcoes);
+    sameSite: "strict",
+    secure: window.location.protocol === "https:",
+  });
 }
 
 export function limparSessao() {
-  Cookies.remove(COOKIE_TOKEN, { path: "/" });
-  Cookies.remove(COOKIE_REFRESH_TOKEN, { path: "/" });
+  tokenEmMemoria = null;
+  Cookies.remove(COOKIE_SESSAO, { path: "/" });
 }
 
 export function obterToken() {
-  return Cookies.get(COOKIE_TOKEN);
+  return tokenEmMemoria ?? undefined;
 }
 
-export function obterRefreshToken() {
-  return Cookies.get(COOKIE_REFRESH_TOKEN);
+export function temSessao() {
+  return Cookies.get(COOKIE_SESSAO) !== undefined;
 }

@@ -17,7 +17,8 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(allowedOrigin)
             .AllowAnyHeader()
             .AllowAnyMethod()
-            .WithExposedHeaders(CorrelationIdExtensions.NomeCabecalho));
+            .WithExposedHeaders(CorrelationIdExtensions.NomeCabecalho)
+            .AllowCredentials());
 });
 
 var geralPorMinuto = builder.Configuration.GetValue("LimiteRequisicoes:GeralPorMinuto", 300);

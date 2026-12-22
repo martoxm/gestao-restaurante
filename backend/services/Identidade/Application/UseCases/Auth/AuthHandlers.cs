@@ -158,6 +158,37 @@ public class RenovarTokenHandler : IRequestHandler<RenovarTokenCommand, LoginRes
     }
 }
 
+public class LogoutHandler : IRequestHandler<LogoutCommand>
+{
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IGeradorRefreshToken _geradorRefreshToken;
+    private readonly IApplicationDbContext _context;
+
+    public LogoutHandler(
+        IRefreshTokenRepository refreshTokenRepository,
+        IGeradorRefreshToken geradorRefreshToken,
+        IApplicationDbContext context)
+    {
+        _refreshTokenRepository = refreshTokenRepository;
+        _geradorRefreshToken = geradorRefreshToken;
+        _context = context;
+    }
+
+    public async Task Handle(LogoutCommand request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+            return;
+
+        var hash = _geradorRefreshToken.CalcularHash(request.RefreshToken);
+        var refreshToken = await _refreshTokenRepository.ObterPorHashAsync(hash, cancellationToken);
+        if (refreshToken is null)
+            return;
+
+        _refreshTokenRepository.Remover(refreshToken);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+}
+
 public class EmissorSessao
 {
     private readonly IIdentityService _identityService;

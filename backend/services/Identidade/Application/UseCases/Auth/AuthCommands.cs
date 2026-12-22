@@ -9,6 +9,8 @@ public record RegistrarCommand(string Nome, string Email, string Senha, string N
 
 public record RenovarTokenCommand(string RefreshToken) : IRequest<LoginResponse>;
 
+public record LogoutCommand(string? RefreshToken) : IRequest;
+
 
 public record EsqueciSenhaCommand(string Email) : IRequest;
 

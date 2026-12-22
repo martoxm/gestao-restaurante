@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using GestaoRestaurante.Core.Api;
+using GestaoRestaurante.Identidade.Api.Auth;
 using Asp.Versioning;
 using MediatR;
 using GestaoRestaurante.Identidade.Application.UseCases.Auth;
@@ -26,23 +27,29 @@ public class AuthEndpointsModule : IEndpointModule
             .WithName("Login")
             .WithSummary("Autentica um usuário")
             .WithDescription("Valida e-mail e senha e devolve um token JWT, que deve ser enviado no cabeçalho \"Authorization: Bearer {token}\" dos demais endpoints protegidos.")
-            .Produces<LoginResponse>(StatusCodes.Status200OK)
+            .Produces<SessaoResponse>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized);
 
         group.MapPost("/registrar", Registrar)
             .WithName("Registrar")
             .WithSummary("Cadastra um novo usuário")
             .WithDescription("Cria um usuário novo (nome, e-mail e senha) e já devolve um token JWT, exatamente como o /login — não é preciso logar de novo depois de se cadastrar.")
-            .Produces<LoginResponse>(StatusCodes.Status200OK)
+            .Produces<SessaoResponse>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status400BadRequest);
 
         group.MapPost("/renovar", Renovar)
             .WithName("RenovarToken")
             .WithSummary("Renova a sessão")
-            .WithDescription("Troca um refresh token válido por um token de acesso novo (15 min) e um refresh token novo (14 dias). O refresh token enviado é revogado na hora: cada um só serve uma vez.")
-            .Produces<LoginResponse>(StatusCodes.Status200OK)
+            .WithDescription("Lê o refresh token do cookie HttpOnly (S1a) e troca um refresh token válido por um token de acesso novo (15 min) e um refresh token novo (14 dias). O refresh token enviado é revogado na hora: cada um só serve uma vez.")
+            .Produces<SessaoResponse>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized);
+
+        group.MapPost("/logout", Logout)
+            .WithName("Logout")
+            .WithSummary("Encerra a sessão")
+            .WithDescription("Apaga do banco o refresh token que veio no cookie HttpOnly e manda o navegador apagar o cookie. Responde 204 sempre, mesmo sem cookie.")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapGet("/convite", ObterConvite)
             .WithName("ObterConvitePorToken")
@@ -56,7 +63,7 @@ public class AuthEndpointsModule : IEndpointModule
             .WithName("AceitarConvite")
             .WithSummary("Aceita um convite e cria a conta")
             .WithDescription("Cria o usuário no restaurante e com a role do convite (nunca do corpo da requisição) e já devolve o token, igual ao /registrar. O convite só pode ser usado uma vez.")
-            .Produces<LoginResponse>(StatusCodes.Status200OK)
+            .Produces<SessaoResponse>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
@@ -124,27 +131,35 @@ public class AuthEndpointsModule : IEndpointModule
         return Results.Ok(result);
     }
 
-    private static async Task<IResult> AceitarConvite(AceitarConviteCommand command, ISender sender, CancellationToken cancellationToken)
+    private static async Task<IResult> AceitarConvite(AceitarConviteCommand command, HttpContext http, ISender sender, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
-        return Results.Ok(result);
+        return Results.Ok(CookieRefreshToken.Gravar(http, result));
     }
 
-    private static async Task<IResult> Renovar(RenovarTokenCommand command, ISender sender, CancellationToken cancellationToken)
+    private static async Task<IResult> Renovar(HttpContext http, ISender sender, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(command, cancellationToken);
-        return Results.Ok(result);
+        var refreshToken = CookieRefreshToken.Ler(http) ?? string.Empty;
+        var result = await sender.Send(new RenovarTokenCommand(refreshToken), cancellationToken);
+        return Results.Ok(CookieRefreshToken.Gravar(http, result));
     }
 
-    private static async Task<IResult> Login(LoginCommand command, ISender sender, CancellationToken cancellationToken)
+    private static async Task<IResult> Logout(HttpContext http, ISender sender, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(command, cancellationToken);
-        return Results.Ok(result);
+        await sender.Send(new LogoutCommand(CookieRefreshToken.Ler(http)), cancellationToken);
+        CookieRefreshToken.Apagar(http);
+        return Results.NoContent();
     }
 
-    private static async Task<IResult> Registrar(RegistrarCommand command, ISender sender, CancellationToken cancellationToken)
+    private static async Task<IResult> Login(LoginCommand command, HttpContext http, ISender sender, CancellationToken cancellationToken)
     {
         var result = await sender.Send(command, cancellationToken);
-        return Results.Ok(result);
+        return Results.Ok(CookieRefreshToken.Gravar(http, result));
+    }
+
+    private static async Task<IResult> Registrar(RegistrarCommand command, HttpContext http, ISender sender, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return Results.Ok(CookieRefreshToken.Gravar(http, result));
     }
 }
