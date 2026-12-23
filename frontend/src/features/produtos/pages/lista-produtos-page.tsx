@@ -7,6 +7,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Package } from "lucide-react";
 import { toast } from "sonner";
 import { obterMensagemErro } from "@/lib/api-errors";
 import { formatarData } from "@/lib/datas";
+import { useAvisoSemPermissao } from "@/lib/use-aviso-sem-permissao";
 import { useProdutos } from "@/features/produtos/hooks/useProdutos";
 import { useCategorias } from "@/features/categorias/hooks/useCategorias";
 import { useUsuarioAtual } from "@/features/auth/hooks/useUsuarioAtual";
@@ -78,6 +79,7 @@ function CabecalhoOrdenavel({
 }
 
 export function ListaProdutosPage() {
+  useAvisoSemPermissao("/produtos", "Você não tem permissão para editar produtos — essa ação é restrita a administradores.");
   const [busca, setBusca] = useState("");
   const [buscaAplicada, setBuscaAplicada] = useState("");
   const [categoriaId, setCategoriaId] = useState(TODAS_CATEGORIAS);
@@ -131,16 +133,18 @@ export function ListaProdutosPage() {
           nomeProduto={produto.nome}
           quantidadeEmEstoque={produto.quantidadeEmEstoque}
         />
-        <Button variant="outline" size="sm" asChild>
-          <Link href={`/produtos/${produto.id}/editar`}>Editar</Link>
-        </Button>
         {isAdmin && (
-          <ConfirmarExclusao
-            titulo={`Excluir o produto "${produto.nome}"?`}
-            descricao="Ele some das listagens, mas o histórico continua. Dá pra reativar depois em Produtos excluídos."
-            disabled={excluirProdutoMutation.isPending}
-            onConfirmar={() => handleExcluir(produto.id)}
-          />
+          <>
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/produtos/${produto.id}/editar`}>Editar</Link>
+            </Button>
+            <ConfirmarExclusao
+              titulo={`Excluir o produto "${produto.nome}"?`}
+              descricao="Ele some das listagens, mas o histórico continua. Dá pra reativar depois em Produtos excluídos."
+              disabled={excluirProdutoMutation.isPending}
+              onConfirmar={() => handleExcluir(produto.id)}
+            />
+          </>
         )}
       </div>
     );

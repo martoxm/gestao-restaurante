@@ -8,6 +8,11 @@ export const COOKIE_SESSAO = "sessao";
 
 const DURACAO_SESSAO_MS = 14 * 24 * 60 * 60 * 1000;
 
+if (typeof window !== "undefined") {
+  Cookies.remove("token", { path: "/" });
+  Cookies.remove("refreshToken", { path: "/" });
+}
+
 export interface TokensSessao {
   token: string;
 }

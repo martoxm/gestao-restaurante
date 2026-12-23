@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { gerarNonce, montarCsp } from "@/lib/csp";
 
 const PUBLIC_PATHS = ["/login", "/registrar", "/esqueci-senha"];
 
@@ -8,6 +9,7 @@ const SEMPRE_LIBERADAS = ["/aceitar-convite", "/redefinir-senha", "/confirmar-em
 const ROTAS_SO_ADMIN: { padrao: RegExp; voltarPara: string }[] = [
   { padrao: /^\/categorias\/[^/]+\/editar$/, voltarPara: "/categorias" },
   { padrao: /^\/fornecedores\/[^/]+\/editar$/, voltarPara: "/fornecedores" },
+  { padrao: /^\/produtos\/[^/]+\/editar$/, voltarPara: "/produtos" },
   { padrao: /^\/usuarios(\/|$)/, voltarPara: "/" },
   { padrao: /^\/assinatura(\/|$)/, voltarPara: "/" },
 ];
@@ -16,13 +18,26 @@ function temRole(sessao: string, role: string): boolean {
   return sessao.split(",").includes(role);
 }
 
+function seguirComCsp(request: NextRequest) {
+  const nonce = gerarNonce();
+  const csp = montarCsp(nonce);
+
+  const headersDoPedido = new Headers(request.headers);
+  headersDoPedido.set("x-nonce", nonce);
+  headersDoPedido.set("Content-Security-Policy", csp);
+
+  const resposta = NextResponse.next({ request: { headers: headersDoPedido } });
+  resposta.headers.set("Content-Security-Policy", csp);
+  return resposta;
+}
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublicPath = PUBLIC_PATHS.includes(pathname);
   const token = request.cookies.get("sessao")?.value;
 
   if (SEMPRE_LIBERADAS.includes(pathname)) {
-    return NextResponse.next();
+    return seguirComCsp(request);
   }
 
   if (!token && !isPublicPath) {
@@ -52,7 +67,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(destino);
   }
 
-  return NextResponse.next();
+  return seguirComCsp(request);
 }
 
 export const config = {

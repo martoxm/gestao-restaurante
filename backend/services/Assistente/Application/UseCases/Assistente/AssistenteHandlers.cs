@@ -142,8 +142,10 @@ internal static class InstrucoesAssistente
         - Dashboard: cartões com total de produtos, categorias, fornecedores e produtos com estoque baixo
           (menos de 10 unidades), gráficos por categoria e resumo de vendas.
         - Produtos: lista com busca, filtro por categoria e ordenação. "Novo produto" pede Nome, Descrição
-          (opcional), Categoria, Preço e Quantidade inicial. Editar muda nome, descrição, categoria e preço;
-          a quantidade só muda por movimentação. O botão "Movimentar" na linha lança entrada/saída direto.
+          (opcional), Categoria, Preço e Quantidade inicial, e qualquer usuário pode criar. Editar muda nome,
+          descrição, categoria e preço, e é só para Admin: o botão Editar não aparece para Funcionário, que
+          deve pedir a um Admin. A quantidade só muda por movimentação: o botão "Movimentar" na linha lança
+          entrada/saída direto, e qualquer usuário pode usar.
           Excluir produto é só para Admin; excluídos aparecem em "excluídos" e o Admin pode reativar.
         - Categorias: Nome e Descrição (opcional). Editar/excluir só Admin. Não exclui categoria com produtos ativos.
         - Fornecedores: Nome, Telefone e E-mail (opcionais). Editar/excluir só Admin.

@@ -47,9 +47,11 @@ public class ProdutoEndpointsModule : IEndpointModule
         group.MapPut("/{id:guid}", AtualizarProduto)
             .WithName("AtualizarProduto")
             .WithSummary("Atualiza um produto existente")
-            .WithDescription("Atualiza nome, descrição, preço e categoria de um produto. Não altera a quantidade em estoque — isso é feito via movimentação de estoque. Retorna 404 se ele não existir.")
+            .WithDescription("Atualiza nome, descrição, preço e categoria de um produto. Não altera a quantidade em estoque — isso é feito via movimentação de estoque. Requer a role Admin. Retorna 404 se ele não existir.")
+            .RequireAuthorization(policy => policy.RequireRole(RoleNames.Admin))
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
         group.MapDelete("/{id:guid}", ExcluirProduto)

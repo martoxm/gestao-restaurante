@@ -48,13 +48,13 @@ function irParaLogin() {
   window.location.href = "/login";
 }
 
-function criarClienteApi(prefixoNoGateway: string): AxiosInstance {
+function criarClienteApi(prefixoNoGateway: string, usaCookies = false): AxiosInstance {
   const cliente = axios.create({
     baseURL: `${URL_GATEWAY}/${prefixoNoGateway}/api/v1`,
     headers: {
       "Content-Type": "application/json",
     },
-    withCredentials: true,
+    withCredentials: usaCookies,
   });
 
   cliente.interceptors.request.use(async (config) => {
@@ -109,7 +109,7 @@ function criarClienteApi(prefixoNoGateway: string): AxiosInstance {
 
 export const api = criarClienteApi("estoque");
 
-export const apiIdentidade = criarClienteApi("identidade");
+export const apiIdentidade = criarClienteApi("identidade", true);
 
 export const apiVendas = criarClienteApi("vendas");
 

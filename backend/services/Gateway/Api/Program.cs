@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Threading.RateLimiting;
 using GestaoRestaurante.Core.Api;
 using GestaoRestaurante.Core.Seguranca;
@@ -40,7 +41,10 @@ app.MapDefaultEndpoints();
 
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.Value?.Contains("/api/v1/interno", StringComparison.OrdinalIgnoreCase) == true)
+    if (Regex.IsMatch(
+            context.Request.Path.Value ?? string.Empty,
+            "/api/[^/]+/interno(/|$)",
+            RegexOptions.IgnoreCase))
     {
         context.Response.StatusCode = StatusCodes.Status404NotFound;
         return;
@@ -59,6 +63,27 @@ app.Use(async (context, next) =>
 app.UseCorrelationId();
 
 app.UseCors(FrontendCorsPolicy);
+
+app.Use(async (context, next) =>
+{
+    var origem = context.Request.Headers.Origin;
+    var ehPostDeAuth = HttpMethods.IsPost(context.Request.Method)
+        && Regex.IsMatch(
+            context.Request.Path.Value ?? string.Empty,
+            "^/identidade/api/[^/]+/auth(/|$)",
+            RegexOptions.IgnoreCase);
+
+    if (ehPostDeAuth
+        && origem.Count > 0
+        && !string.Equals(origem.ToString(), allowedOrigin, StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+
+    await next(context);
+});
+
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();

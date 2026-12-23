@@ -121,7 +121,16 @@ Observações: o `06` é só um modelo para promover alguém a Admin (opcional);
 
 ### 2. Configuração
 
-Todas as APIs compartilham o mesmo *user-secrets*. Fora da sua máquina, nunca use os valores do `appsettings.json`: defina por variável de ambiente pelo menos `Jwt__Secret` (igual em todas as APIs), `ConnectionStrings__DefaultConnection` e `ApiInterna__Chave`.
+Todas as APIs compartilham o mesmo *user-secrets*. Fora da sua máquina, defina por variável de ambiente pelo menos `Jwt__Secret`, `ConnectionStrings__DefaultConnection` e `ApiInterna__Chave`.
+
+O `Jwt:Secret` é a chave que assina e confere os tokens:
+
+- **Em Development** não precisa configurar nada: cada API que usa JWT tem um valor de exemplo no `appsettings.Development.json`.
+- **Em qualquer outro ambiente** ele é obrigatório, com pelo menos 32 bytes e o mesmo valor em todas as APIs. Sem isso, a API não sobe. O valor de exemplo é público: nunca use fora da sua máquina. Para gerar um:
+
+```bash
+openssl rand -base64 48
+```
 
 Opcionais, sempre no user-secrets:
 
